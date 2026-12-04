@@ -20,6 +20,11 @@ from store import JobStore
 
 log = logging.getLogger("bot.scripted")
 
+# Popup do LinkedIn quando acaba a cota diária do Easy Apply ("You reached today's Easy Apply limit")
+LIMIT_RX = re.compile(
+    r"easy apply limit|reached today.{0,3}s easy apply|limite (di[aá]rio )?(de|da) candidatura(s)? simplificada"
+    r"|atingiu o limite.{0,60}candidatura(s)? simplificada", re.I
+)
 SENT_RX = re.compile(
     r"application (was )?sent|your application was sent|candidatura (foi )?enviada|sua candidatura foi enviada", re.I
 )
@@ -303,6 +308,11 @@ class ScriptedRunner:
 
                 log.info(">>> %s", label)
                 result = await self._process_safely(card)
+                if result.status == "limit_reached":                 # cota do LinkedIn: a vaga NÃO é gravada
+                    self.stats["limit_reached"] += 1
+                    log.warning("[LIMITE] O LinkedIn informou que o limite diário do Easy Apply foi atingido. "
+                                "Encerrando; rode de novo amanhã (a vaga \"%s\" será tentada de novo).", label)
+                    return
                 if result.status != "dry_run":
                     self.store.add(result)
                 self.stats[result.status] += 1
@@ -412,6 +422,8 @@ class ScriptedRunner:
                 break
             await page.wait_for_timeout(2500)
             msg = await self.filler.open_easy_apply()
+        if await self._limit_reached():
+            return result("limit_reached", "limite diário do Easy Apply atingido")
         if msg.startswith("NOT_FOUND"):
             await self._shot("sem-easy-apply")
             return result("skipped", "sem Easy Apply (já aplicada ou candidatura externa)")
@@ -487,6 +499,8 @@ class ScriptedRunner:
         no_advance = 0     # clicou e a etapa não mudou (erro de validação?)
         no_btn_since = 0.0 # quando o modal ficou sem nenhum botão de avançar
         for step in range(getattr(self.cfg, "max_dialog_steps", 12) + 10):   # +10: voltas esperando o modal carregar
+            if await self._limit_reached():
+                return "limit_reached", "limite diário do Easy Apply atingido"
             rep = await self.filler.fill_step()                    # lê perguntas -> Ollama -> escreve respostas
             log.info("  etapa %d: %s", step + 1, rep.message()[:140])
 
@@ -588,6 +602,25 @@ class ScriptedRunner:
                 return True
             await asyncio.sleep(1)
         return False
+
+    async def _limit_reached(self) -> bool:
+        """True se o popup de limite diário do Easy Apply está na tela (e fecha o popup)."""
+        try:
+            if not LIMIT_RX.search((await self._modal())[1] or ""):
+                return False
+        except Exception:  # noqa: BLE001
+            return False
+        await self._shot("limite-easy-apply")
+        try:
+            btn = await _first_visible(self.page.get_by_role("button", name=re.compile(r"^\s*(got it|entendi|ok)\b", re.I)))
+            if btn is not None:
+                await btn.click(timeout=3000)
+            else:
+                await self.page.keyboard.press("Escape")
+        except Exception:  # noqa: BLE001
+            await self.page.keyboard.press("Escape")
+        await asyncio.sleep(1)
+        return True
 
     async def _dismiss_done(self) -> None:
         fr, btns = await self._buttons()

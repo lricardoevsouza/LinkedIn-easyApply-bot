@@ -6,11 +6,11 @@ SEARCH_TERM = "Senior Java Software Engineer"
 # País da vaga. É enviado ao modelo em toda pergunta, para ele usar o bloco [COUNTRY: X] do Modelfile.
 # Use o nome em inglês, igual ao do bloco (ex.: "Brazil", "Hong Kong", "Japan").
 # Países sem bloco no Modelfile usam o [GENERAL]. Vazio ("") = "Brazil".
-JOB_COUNTRY = "Brazil"
+JOB_COUNTRY = "Canada"
 
 # URL da busca do LinkedIn, com ou sem filtros. Cole a sua aqui e use {term} onde vai o termo.
 #Brazil
-SEARCH_URL = "https://www.linkedin.com/jobs/search/?f_WT=2&f_AL=true&geoId=106057199&f_TPR=r2592000&keywords={term}"
+#SEARCH_URL = "https://www.linkedin.com/jobs/search/?f_WT=2&f_AL=true&geoId=106057199&f_TPR=r2592000&keywords={term}"
 
 #Japan
 #SEARCH_URL = "https://www.linkedin.com/jobs/search/?f_AL=true&geoId=101355337&f_TPR=r2592000&keywords={term}"+" overseas english only"
@@ -20,6 +20,9 @@ SEARCH_URL = "https://www.linkedin.com/jobs/search/?f_WT=2&f_AL=true&geoId=10605
 
 #Hong kong
 #SEARCH_URL = "https://www.linkedin.com/jobs/search/?f_AL=true&geoId=103291313&f_TPR=r2592000&keywords={term}"
+
+#Canada
+SEARCH_URL = "https://www.linkedin.com/jobs/search/?f_AL=true&geoId=101174742&f_TPR=r2592000&keywords={term}"
 
 # Pula a vaga se o TÍTULO contiver alguma destas palavras/expressões (só o título é verificado).
 # Não diferencia maiúsculas/minúsculas nem acentos, e casa a palavra inteira ("Jr" não casa com "Jrs").
