@@ -1,0 +1,5 @@
+# browser-use 0.x: o loop "uma ação por passo" é mais tolerante com modelos locais (Ollama).
+browser-use<1
+playwright>=1.45
+ollama>=0.5
+pydantic>=2
