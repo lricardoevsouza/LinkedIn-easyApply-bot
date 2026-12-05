@@ -84,6 +84,8 @@ Para parar o bot: `Ctrl+C`.
 | `bash run.sh --agent` | navega usando o agente LLM (browser-use) em vez do código |
 | `bash run.sh qa "pergunta" --options "Yes \| No" --debug` | testa só a resposta do Ollama |
 | `bash run.sh qa "pergunta" --country "Japan"` | testa com outro país da vaga (só neste teste) |
+| `bash run.sh clean failed needs_review` | apaga do `jobs.json` as vagas com esses status, para o bot reavaliá-las |
+| `bash run.sh clean --not-applied` | apaga do `jobs.json` todas as vagas que não são `applied` |
 | `.venv/bin/python -m unittest discover -s tests` | roda os testes |
 
 ## Resultados

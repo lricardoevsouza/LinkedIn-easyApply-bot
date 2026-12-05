@@ -28,6 +28,9 @@ if [ ! -f .venv/.instalado ]; then
   touch .venv/.instalado
 fi
 
+# limpeza do jobs.json (não precisa do Ollama)
+if [ "${1:-}" = "clean" ]; then exec python store.py "$@"; fi
+
 # 3) Ollama no ar? (só avisa)
 curl -fsS --max-time 3 http://localhost:11434/api/tags >/dev/null 2>&1 \
   || echo "AVISO: o Ollama não respondeu em localhost:11434. Abra o app do Ollama antes de rodar."
