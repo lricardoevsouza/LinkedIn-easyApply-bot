@@ -1,5 +1,5 @@
 # Blocos [COUNTRY: X]: coloque SÓ o que muda naquele país (o resto vem do [GENERAL]).
-# Use o nome do país em inglês, igual ao JOB_COUNTRY do meu_config.py.
+# Use o nome do país em inglês, igual ao GEO_COUNTRIES do meu_config.py.
 # (Estas linhas com # fora do SYSTEM são só para você: o Ollama as ignora.)
 
 # Valores de exemplo de cada campo [example.*] (troque os campos no SYSTEM pelos seus dados):

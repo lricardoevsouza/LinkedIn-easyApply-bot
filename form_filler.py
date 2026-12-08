@@ -6,8 +6,7 @@ Fluxo, para cada pergunta vazia da etapa atual do formulário:
     3. escreve/seleciona a resposta no campo (Playwright)
     4. passa para a próxima pergunta
 
-O agente do browser-use apenas chama a tool `fill_form_questions` (sem argumentos) e
-recebe um relatório curto — o conteúdo da página nunca vai para o llama-job-bot.
+O conteúdo da página nunca vai para o llama-job-bot: só o texto de cada pergunta.
 """
 from __future__ import annotations
 
@@ -307,7 +306,7 @@ class FillReport:
     detail: str = ""
 
     def message(self) -> str:
-        """Texto curto devolvido ao agente (não contém conteúdo da página)."""
+        """Texto curto para o log (não contém conteúdo da página)."""
         if self.status == "filled":
             done = " | ".join(f"{q[:50]} => {a.replace(MULTI_SEP, ', ')[:60]}" for q, a in self.filled)
             return f"FILLED {len(self.filled)} field(s): {done}. Now click the Next / Review / Submit button."
@@ -330,7 +329,7 @@ class FillReport:
 
 class FormFiller:
     def __init__(self, context, answerer: OllamaAnswerer, cfg):
-        self.context = context        # playwright BrowserContext (o mesmo browser do browser-use)
+        self.context = context        # playwright BrowserContext
         self.answerer = answerer
         self.cfg = cfg
         self.attempts: Counter[str] = Counter()

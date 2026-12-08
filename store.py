@@ -30,12 +30,6 @@ class JobStore:
         }
         self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), "utf-8")
 
-    def recent_labels(self, n: int = 40) -> list[str]:
-        """Vagas já tratadas em execuções anteriores (usado só no modo agent)."""
-        rows = [v for v in self.data.values() if v["status"] != "failed"]
-        rows.sort(key=lambda v: v["ts"], reverse=True)
-        return [f'{v["title"]} @ {v["company"]}' for v in rows[:n]]
-
 
 # --------------------------------------------------------------------- limpeza pela linha de comando
 def _clean_cli(argv: list[str] | None = None) -> None:

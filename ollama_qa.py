@@ -301,12 +301,7 @@ class OllamaAnswerer:
         return content
 
     def _options(self, num_predict: int = 1024) -> dict:
-        opts = {"temperature": 0.1, "num_predict": num_predict}
-        if getattr(self.cfg, "navigation", "scripted") == "agent" and self.cfg.qa_model == self.cfg.nav_model:
-            # Mesmo modelo nas duas funções: usar o MESMO num_ctx evita o Ollama recarregar
-            # o modelo toda vez que alternar entre navegação e resposta de pergunta.
-            opts["num_ctx"] = self.cfg.nav_num_ctx
-        return opts
+        return {"temperature": 0.1, "num_predict": num_predict}
 
     def _log(self, question, field_type, opts, answer, source) -> None:
         entry = {
@@ -329,7 +324,7 @@ if __name__ == "__main__":
     ap.add_argument("--options", default="", help="opções separadas por |")
     ap.add_argument("--type", default="text")
     ap.add_argument("--debug", action="store_true", help="mostra o prompt e a resposta crua do modelo")
-    ap.add_argument("--country", help="país da vaga só neste teste (sobrescreve o JOB_COUNTRY do meu_config.py)")
+    ap.add_argument("--country", help="país da vaga só neste teste (sobrescreve o país da URL de busca)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(message)s")
     if args.debug:

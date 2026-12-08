@@ -1,7 +1,5 @@
-"""Abre UM Chromium com perfil persistente e porta CDP.
+"""Abre UM Chromium com perfil persistente (Playwright).
 
-- O Playwright é dono do browser (e é quem preenche as perguntas, em form_filler.py).
-- O browser-use se conecta ao MESMO browser via `cdp_url` para navegar.
 - O login do LinkedIn fica salvo em browser_profile/: você entra UMA vez e nunca mais.
   O bot não lê nem guarda e-mail/senha; só verifica se existe o cookie de sessão (li_at).
 """
@@ -24,7 +22,6 @@ class BrowserHost:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.context = None
-        self.cdp_url = f"http://127.0.0.1:{cfg.cdp_port}"
         self._pw = None
 
     async def start(self) -> None:
@@ -35,15 +32,26 @@ class BrowserHost:
         kwargs: dict = dict(
             user_data_dir=str(self.cfg.profile_dir),
             headless=self.cfg.headless,
-            args=[f"--remote-debugging-port={self.cfg.cdp_port}"],
             viewport={"width": 1280, "height": 800},
         )
         if self.cfg.chrome_path:
             kwargs["executable_path"] = self.cfg.chrome_path
         elif self.cfg.browser_channel:
             kwargs["channel"] = self.cfg.browser_channel   # ex.: "chrome" usa o Chrome já instalado
+        elif self.cfg.headless:
+            # Mesmo Chromium da janela visível (o "headless shell" padrão grava o perfil de outro jeito
+            # e o LinkedIn derruba a sessão).
+            kwargs["channel"] = "chromium"
         self.context = await self._pw.chromium.launch_persistent_context(**kwargs)
-        log.info("Browser aberto (CDP em %s)", self.cdp_url)
+        if self.cfg.headless:
+            # Sem janela o navegador se identifica como "HeadlessChrome"; o LinkedIn desloga. Usa o nome normal.
+            page = self.context.pages[0] if self.context.pages else await self.context.new_page()
+            ua = await page.evaluate("navigator.userAgent")
+            if "HeadlessChrome" in ua:
+                await self.context.close()
+                kwargs["user_agent"] = ua.replace("HeadlessChrome", "Chrome")
+                self.context = await self._pw.chromium.launch_persistent_context(**kwargs)
+        log.info("Browser aberto")
 
     async def has_session(self) -> bool:
         """True se o perfil já tem uma sessão logada do LinkedIn (cookie li_at; o valor nunca é lido/logado)."""

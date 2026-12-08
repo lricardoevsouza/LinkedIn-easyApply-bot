@@ -1,11 +1,11 @@
-"""Modelos de dados compartilhados (sem dependência de browser-use)."""
+"""Modelos de dados do resultado de cada vaga."""
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
 
 class JobResult(BaseModel):
-    """Resultado de uma vaga. Também é o schema que o agente do browser-use devolve."""
+    """Resultado de uma vaga."""
     status: str = Field(
         description="applied | skipped | needs_review | failed | no_more_jobs | login_required | dry_run"
     )
@@ -15,5 +15,5 @@ class JobResult(BaseModel):
 
 
 class ScriptedResult(JobResult):
-    """Igual ao JobResult + id da vaga no LinkedIn (modo scripted)."""
+    """Igual ao JobResult + id da vaga no LinkedIn ."""
     job_id: str = ""

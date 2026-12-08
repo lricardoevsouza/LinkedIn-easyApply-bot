@@ -35,7 +35,7 @@ O `Modelfile` está no `.gitignore`. **Não suba esse arquivo.**
 Estrutura do Modelfile:
 - **[GENERAL]**: todas as suas informações padrão.
 - **[COUNTRY: X]**: só o que muda por país (salário e moeda, visto, permissão de trabalho, presencial, aviso prévio, telefone).
-  O modelo usa primeiro o bloco do país da vaga (`JOB_COUNTRY`). O que não estiver nele vem do [GENERAL].
+  O modelo usa primeiro o bloco do país da vaga (`GEO_COUNTRIES`). O que não estiver nele vem do [GENERAL].
 - O **país** decide o conteúdo da resposta. O **idioma da pergunta** decide o idioma da resposta: português → português, qualquer outro → inglês.
 
 ### 4. Criar o modelo `llama-job-bot`
@@ -46,7 +46,8 @@ Rode esse comando de novo sempre que alterar o `Modelfile`.
 
 ### 5. Configurar a busca no `meu_config.py`
 - `SEARCH_TERM`: o termo da vaga (ex.: `"Senior Java Software Engineer"`).
-- `SEARCH_URL`: a URL de busca do LinkedIn. **Os filtros ficam na query string da URL.** Coloque `{term}` onde entra o termo.
+- `SEARCH_URLS`: lista de URLs de busca do LinkedIn. **Os filtros ficam na query string da URL.** Coloque `{term}` onde entra o termo.
+  O bot faz uma busca de cada vez, na ordem; quando acabam as vagas de uma, passa para a próxima. Para tudo ao atingir o limite diário do Easy Apply, o `max_applications` ou muitas falhas seguidas.
 
 | Parâmetro | Filtro |
 |---|---|
@@ -56,15 +57,15 @@ Rode esse comando de novo sempre que alterar o `Modelfile`.
 | `f_TPR=r2592000` | publicadas nos últimos 30 dias (`r86400` = 24h) |
 | `keywords={term}` | termo de busca |
 
-- `SKIP_TITLE_WORDS`: pula vagas cujo título contém uma destas palavras inteiras (ex.: `"Jr"`, `".NET"`).
+- `SKIP_TITLE_WORDS`: pula vagas cujo título contém uma destas palavras inteiras (ex.: `"Jr"`, `"Intern"`). Vale sempre.
+- `MAIN_LANGUAGE` + `SKIP_OTHER_LANGUAGES`: pula vagas de outras linguagens/áreas (ex.: `"Python"`, `"React"`), **exceto** se o título também citar a linguagem principal (ex.: `"Java"`). Assim, "Java/Python Senior" passa e "Python Developer" é pulada.
 - `SKIP_COMPANIES`: pula vagas destas empresas (nome exato).
 - `REQUIRE_TITLE_WORDS`: se tiver palavras, só aceita vagas cujo título contém pelo menos uma delas. Vazio = sem filtro.
 
 Os filtros ignoram maiúsculas/minúsculas e acentos. Vagas puladas por eles não são gravadas: se você mudar o filtro, elas voltam a ser consideradas.
 
-- `JOB_COUNTRY`: o país da vaga, em inglês (ex.: `"Brazil"`, `"Hong Kong"`, `"Japan"`). Vazio = `"Brazil"`.
-  Ele é enviado ao modelo em toda pergunta, na primeira linha: `Job location country: <país>`.
-  O bot não descobre o país sozinho: ajuste o `JOB_COUNTRY` quando trocar a `SEARCH_URL` de país.
+- `GEO_COUNTRIES`: lista `geoId: país` (país em inglês, ex.: `"103291313": "Hong Kong"`). O bot lê o `geoId` de cada URL e usa o país correspondente. URL sem `geoId` = `"Brazil"`; `geoId` fora da lista = o bot para e pede para adicioná-lo.
+  O país é enviado ao modelo em toda pergunta, na primeira linha: `Job location country: <país>`.
 
 Para montar a sua URL, faça a busca no LinkedIn com os filtros que você quer, copie a URL e troque o valor de `keywords=` por `{term}`.
 
@@ -81,7 +82,7 @@ Para parar o bot: `Ctrl+C`.
 ## Outros comandos
 | Comando | O que faz |
 |---|---|
-| `bash run.sh --agent` | navega usando o agente LLM (browser-use) em vez do código |
+| `bash run.sh --headless` | roda sem abrir a janela do navegador (só depois de já ter feito login). Para sempre: `"headless": True` no `EXTRA` |
 | `bash run.sh qa "pergunta" --options "Yes \| No" --debug` | testa só a resposta do Ollama |
 | `bash run.sh qa "pergunta" --country "Japan"` | testa com outro país da vaga (só neste teste) |
 | `bash run.sh clean failed needs_review` | apaga do `jobs.json` as vagas com esses status, para o bot reavaliá-las |

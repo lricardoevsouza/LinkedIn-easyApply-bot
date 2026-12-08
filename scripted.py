@@ -252,6 +252,7 @@ class ScriptedRunner:
         self.list_url = ""
         self.seen: set[str] = set()
         self.debug_dir = cfg.data_dir / "debug"
+        self.stop_all = False          # True = não passar para a próxima URL (limite, falhas, máx. de vagas)
 
     # ------------------------------------------------------------------ loop principal
     async def run(self) -> None:
@@ -280,6 +281,7 @@ class ScriptedRunner:
             while True:
                 if self.stats["applied"] + self.stats["dry_run"] >= cfg.max_applications:
                     log.info("Limite de %d vagas atingido.", cfg.max_applications)
+                    self.stop_all = True
                     return
                 todo = [c for c in cards if self._sig(c) not in self.seen]
                 if not todo:                                       # acabaram os visíveis: rola p/ carregar mais
@@ -312,6 +314,7 @@ class ScriptedRunner:
                     self.stats["limit_reached"] += 1
                     log.warning("[LIMITE] O LinkedIn informou que o limite diário do Easy Apply foi atingido. "
                                 "Encerrando; rode de novo amanhã (a vaga \"%s\" será tentada de novo).", label)
+                    self.stop_all = True
                     return
                 if result.status != "dry_run":
                     self.store.add(result)
@@ -321,6 +324,7 @@ class ScriptedRunner:
 
                 if failures >= cfg.max_consecutive_failures:
                     log.error("%d falhas seguidas — abortando por segurança.", failures)
+                    self.stop_all = True
                     return
                 await asyncio.sleep(random.uniform(*cfg.delay_between_jobs) if result.status == "applied"
                                     else random.uniform(2, 5))

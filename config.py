@@ -28,8 +28,21 @@ DEFAULT_JOB_COUNTRY = "Brazil"
 
 
 def job_country_or_default(value) -> str:
-    """JOB_COUNTRY do meu_config.py; vazio = "Brazil"."""
+    """Nome do país; vazio = "Brazil"."""
     return str(value or "").strip() or DEFAULT_JOB_COUNTRY
+
+
+def country_from_url(url, geo_countries: dict) -> str:
+    """País da vaga pelo geoId de uma URL de busca, usando GEO_COUNTRIES do meu_config.py.
+    URL sem geoId = "Brazil". geoId fora da lista = erro (para não mandar o país errado ao modelo)."""
+    geo = dict(parse_qsl(urlsplit(str(url or "")).query)).get("geoId", "").strip()
+    if not geo:
+        return DEFAULT_JOB_COUNTRY
+    names = {str(k).strip(): str(v).strip() for k, v in (geo_countries or {}).items()}
+    if geo not in names:
+        raise SystemExit(f"geoId {geo} da URL de busca não está em GEO_COUNTRIES no meu_config.py. "
+                         f'Adicione: "{geo}": "<país em inglês>",')
+    return job_country_or_default(names[geo])
 
 
 def _fold(s: str) -> str:
@@ -74,21 +87,20 @@ class Config:
     sort_by: str = "recent"                    # recent | relevant
     max_pages: int = 5                         # 25 vagas por página
 
-    # ------------------------------------------------------------ modo de navegação
-    # "scripted": o CÓDIGO (Playwright) clica nas vagas e no formulário; o Ollama só responde perguntas.
-    #             Rápido, sem modelo de navegação (recomendado).
-    # "agent"   : um agente browser-use (LLM) decide cada clique; exige um modelo local forte e rápido.
-    navigation: str = "scripted"
+    # ------------------------------------------------------------ navegação
+    # O CÓDIGO (Playwright) clica nas vagas e no formulário; o Ollama só responde perguntas.
     card_selector: str | None = None           # seletor CSS dos cards de vaga, se a detecção automática falhar
     max_dialog_steps: int = 12                 # etapas máximas do formulário Easy Apply por vaga
     skip_title_words: list[str] = field(default_factory=list)   # pula a vaga se o TÍTULO contiver uma destas
     skip_companies: list[str] = field(default_factory=list)     # pula a vaga se a EMPRESA for exatamente uma destas
     require_title_words: list[str] = field(default_factory=list)  # se preenchido: o TÍTULO precisa ter uma destas
+    main_language: str = ""                       # ex.: "Java": título com ela nunca é pulado por skip_other_languages
+    skip_other_languages: list[str] = field(default_factory=list)  # pula, EXCETO se o título tiver main_language
     job_country: str = DEFAULT_JOB_COUNTRY       # país da vaga, enviado ao modelo em toda pergunta
+    searches: list[tuple[str, str]] = field(default_factory=list)  # SEARCH_URLS: (url, país), uma após a outra
 
     # ------------------------------------------------------------ limites / segurança
     max_applications: int = 25                 # por execução
-    max_steps_per_job: int = 40                # passos máximos do agente por vaga
     max_consecutive_failures: int = 4          # aborta se falhar N vagas seguidas
     delay_between_jobs: tuple[int, int] = (20, 60)   # pausa aleatória (s) após cada candidatura
     dry_run: bool = False                      # True = percorre tudo mas NÃO envia
@@ -96,12 +108,6 @@ class Config:
     # ------------------------------------------------------------ Ollama
     ollama_host: str = "http://localhost:11434"
     qa_model: str = "llama-job-bot"            # responde as perguntas do formulário
-    nav_model: str = "llama-job-bot"           # modelo que NAVEGA (lê as páginas); pode ser outro
-    nav_num_ctx: int = 32768                   # contexto SÓ das chamadas de navegação (browser-use 0.x)
-    nav_use_vision: bool = False               # True só se nav_model aceitar imagens
-    nav_flash_mode: bool = False               # True = mais rápido, mas alguns modelos locais deixam de emitir a ação
-    nav_max_history: int = 8                   # passos anteriores mantidos no contexto (menos tokens por passo)
-    nav_llm_timeout: int = 300                 # segundos por chamada ao modelo (modelo local é lento)
     qa_timeout: int = 120
     candidate_profile: str = ""                # texto extra com seus dados; vazio se já está no Modelfile
     # False: o modelo sempre tenta responder (só vira UNKNOWN se ele mesmo disser que não sabe).
@@ -110,7 +116,6 @@ class Config:
 
     # ------------------------------------------------------------ browser
     headless: bool = False                     # o 1º login precisa de janela visível
-    cdp_port: int = 9333                       # porta de depuração (browser-use se conecta por ela)
     browser_channel: str | None = None         # "chrome" = usa o Google Chrome já instalado
     chrome_path: str | None = None             # ou o caminho do executável (opcional)
     profile_dir: Path = BASE_DIR / "browser_profile"   # o login do LinkedIn fica salvo aqui
@@ -125,6 +130,10 @@ class Config:
         for w in self.skip_title_words:
             if _word_rx(w).search(t):
                 return f'título contém "{w.strip()}"'
+        if not (self.main_language.strip() and _word_rx(self.main_language).search(t)):
+            for w in self.skip_other_languages:
+                if _word_rx(w).search(t):
+                    return f'título contém "{w.strip()}" (e não cita {self.main_language.strip() or "a linguagem principal"})'
         for name in self.skip_companies:
             if _fold(name) == c:
                 return f'empresa "{name.strip()}" na lista de exclusão'
@@ -180,15 +189,20 @@ def _load_user_settings() -> Config:
         raise SystemExit("Falta o arquivo meu_config.py na pasta do bot. Extraia o zip de novo.")
 
     term = str(getattr(u, "SEARCH_TERM", "")).strip()
-    url = getattr(u, "SEARCH_URL", None)
+    urls = [str(x).strip() for x in (getattr(u, "SEARCH_URLS", None) or []) if str(x).strip()]
+    geo = getattr(u, "GEO_COUNTRIES", {})
+    searches = [(x.replace("{term}", quote_plus(term)), country_from_url(x, geo)) for x in urls]
     kwargs: dict = dict(getattr(u, "EXTRA", {}) or {})
-    kwargs["job_country"] = job_country_or_default(getattr(u, "JOB_COUNTRY", ""))
-    if url:
-        kwargs["search_url"] = url.replace("{term}", quote_plus(term))
+    kwargs["main_language"] = str(getattr(u, "MAIN_LANGUAGE", "") or "").strip()
+    kwargs["job_country"] = searches[0][1] if searches else country_from_url(None, geo)
+    if searches:
+        kwargs["search_url"] = searches[0][0]
+        kwargs["searches"] = searches
     if term:
-        kwargs.setdefault("keywords", term)               # usado só quando NÃO há SEARCH_URL
+        kwargs.setdefault("keywords", term)               # usado só quando SEARCH_URLS está vazia
     for var, fld in (("SKIP_TITLE_WORDS", "skip_title_words"), ("SKIP_COMPANIES", "skip_companies"),
-                     ("REQUIRE_TITLE_WORDS", "require_title_words")):
+                     ("REQUIRE_TITLE_WORDS", "require_title_words"),
+                     ("SKIP_OTHER_LANGUAGES", "skip_other_languages")):
         items = [str(x) for x in (getattr(u, var, None) or []) if str(x).strip()]
         if items:
             kwargs[fld] = items
