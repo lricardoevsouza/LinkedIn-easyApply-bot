@@ -546,6 +546,10 @@ class FormFiller:
             if opt is None:
                 raise ValueError(f"opção '{answer}' não existe no dropdown")
             await loc.select_option(value=opt["value"])
+            await page.wait_for_timeout(300)
+            if await loc.input_value() != opt["value"]:          # o formulário desfez a escolha: tenta de novo
+                await loc.select_option(label=opt["text"])
+                await loc.dispatch_event("change")
 
         elif kind == "radio":
             await self._set_checked(page, self._option(f, answer)["id"], True)

@@ -345,13 +345,28 @@ class ScriptedRunner:
             log.debug("scan falhou: %s", e)
             return []
 
+    async def _goto(self, url: str) -> bool:
+        """Abre a URL. O LinkedIn às vezes trava ao carregar (ex.: página alta de resultados):
+        tenta 2 vezes; se não abrir, devolve False em vez de derrubar a execução inteira."""
+        for attempt in (1, 2):
+            try:
+                await self.page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                return True
+            except Exception as e:  # noqa: BLE001
+                log.warning("Página não carregou (tentativa %d/2): %s", attempt, str(e).splitlines()[0])
+                await asyncio.sleep(5)
+        return False
+
     async def _open_list(self, url: str) -> list[dict]:
         self.list_url = url
-        await self.page.goto(url, wait_until="domcontentloaded")
+        if not await self._goto(url):
+            log.warning("Desisti desta página de resultados; seguindo para a próxima busca.")
+            return []
         if NOT_LOGGED_RX.search(self.page.url):
             log.warning("Sessão do LinkedIn expirou.")
             await self.host.ensure_login(force=True)
-            await self.page.goto(url, wait_until="domcontentloaded")
+            if not await self._goto(url):
+                return []
         for _ in range(20):                                        # espera os cards aparecerem
             cards = await self._scan()
             if cards:

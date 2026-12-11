@@ -92,6 +92,7 @@ Para parar o bot: `Ctrl+C`.
 ## Resultados
 - `data/jobs.json`: vagas processadas
 - `data/qa_log.jsonl`: perguntas e respostas
+- `data/execucoes.log`: um bloco por execução: data/hora de início e fim, duração, dry-run ou real, como terminou e as contagens (`applied`, `ignored_filter`, `ignored_applied`, `needs_review`...) no total e por país
 - `data/answers_cache.json`: respostas reaproveitadas, **separadas por país** (a mesma pergunta pode ter respostas diferentes em cada país). **Apague este arquivo depois de alterar o Modelfile**, para o modelo responder de novo com as regras novas.
 - `data/debug/`: screenshots e HTML quando algo falha
 
