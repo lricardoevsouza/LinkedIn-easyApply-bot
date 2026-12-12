@@ -245,6 +245,22 @@ async def _first_visible(loc):
     return None
 
 
+# O título da vaga aparece no painel da direita (metade direita da tela)?
+PANEL_TITLE_JS = r"""
+(title) => {
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const want = norm(title);
+  if (!want) return false;
+  const vw = innerWidth;
+  return [...document.querySelectorAll('h1, h2, h3, a, span, div')].some(el => {
+    if (el.children.length > 3) return false;
+    const r = el.getBoundingClientRect();
+    return r.left > vw * 0.4 && r.width > 0 && r.height > 0 && norm(el.innerText) === want;
+  });
+}
+"""
+
+
 class ScriptedRunner:
     def __init__(self, cfg, host, filler: FormFiller, store: JobStore, stats):
         self.cfg, self.host, self.filler, self.store, self.stats = cfg, host, filler, store, stats
@@ -405,6 +421,18 @@ class ScriptedRunner:
                 await asyncio.sleep(1)
         raise RuntimeError(f"não consegui clicar no card: {last}")
 
+    async def _wait_panel(self, card: dict, tries: int = 6) -> bool:
+        """True quando o painel da direita mostra ESTA vaga (id na URL ou título no painel)."""
+        for _ in range(tries):
+            m = re.search(r"currentJobId=(\d+)", self.page.url)
+            if card["jobId"] and m:
+                if m.group(1) == card["jobId"]:
+                    return True
+            elif await self.page.evaluate(PANEL_TITLE_JS, card["title"]):
+                return True
+            await self.page.wait_for_timeout(1500)
+        return False
+
     async def _process_safely(self, card: dict) -> ScriptedResult:
         try:
             return await self._process(card)
@@ -424,12 +452,20 @@ class ScriptedRunner:
         await page.wait_for_timeout(2500)                          # painel direito carrega
 
         job_id = card["jobId"]
-        if (m := re.search(r"currentJobId=(\d+)", page.url)):
+        if not job_id and (m := re.search(r"currentJobId=(\d+)", page.url)):
             job_id = m.group(1)
 
         def result(status: str, reason: str = "") -> ScriptedResult:
             return ScriptedResult(status=status, title=card["title"], company=card["company"],
                                   job_id=job_id, reason=reason)
+
+        # O painel da direita às vezes continua mostrando a vaga ANTERIOR (o clique não "pegou").
+        # Sem esta checagem, o bot olharia a vaga errada (ex.: "Application submitted" -> "sem Easy Apply").
+        if not await self._wait_panel(card):
+            await self._click_card(card)
+            if not await self._wait_panel(card):
+                await self._shot("painel-outra-vaga")
+                return result("failed", "o painel não abriu esta vaga (mostrava outra)")
 
         if job_id and self.store.known(JobStore.key("", "", job_id)):
             return result("skipped", "já tratada em execução anterior")
